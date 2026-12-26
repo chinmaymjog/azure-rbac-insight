@@ -1,6 +1,7 @@
 """Exercise dashboard filters with local CSV fixtures, without Azure access."""
 
 import io
+import os
 from pathlib import Path
 from unittest.mock import patch
 
@@ -110,3 +111,37 @@ def test_reset_clears_cache_data():
         app.run(timeout=20)
         next(b for b in app.button if b.label == "Clear Cache / Reset").click().run(timeout=20)
     clear.assert_called()
+
+
+def test_subscriptions_sharing_a_display_name_are_all_listed():
+    st_cache = pytest.importorskip("streamlit").cache_data
+    st_cache.clear()
+
+    def sub(name, sub_id):
+        return type("S", (), {"display_name": name, "subscription_id": sub_id})()
+
+    with patch("azure.mgmt.subscription.SubscriptionClient") as client, \
+         patch("azure.identity.DefaultAzureCredential"):
+        client.return_value.subscriptions.list.return_value = [
+            sub("Dev", "id-1"), sub("Dev", "id-2"), sub("Prod", "id-3")
+        ]
+        app = AppTest.from_file(str(APP)).run(timeout=20)
+    assert not app.exception
+    assert app.sidebar.multiselect[0].options == ["Dev (id-1)", "Dev (id-2)", "Prod"]
+    st_cache.clear()
+
+
+def test_blank_azure_variables_are_ignored(monkeypatch):
+    st = pytest.importorskip("streamlit")
+    st.cache_data.clear()
+    st.cache_resource.clear()
+    for name in ("AZURE_CLIENT_ID", "AZURE_CLIENT_SECRET", "AZURE_TENANT_ID"):
+        monkeypatch.setenv(name, "")
+    with patch("azure.mgmt.subscription.SubscriptionClient") as client, \
+         patch("azure.identity.DefaultAzureCredential"):
+        client.return_value.subscriptions.list.return_value = []
+        app = AppTest.from_file(str(APP)).run(timeout=20)
+        assert not app.exception
+        assert "AZURE_CLIENT_ID" not in os.environ
+    st.cache_data.clear()
+    st.cache_resource.clear()
