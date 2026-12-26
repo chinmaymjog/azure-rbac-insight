@@ -9,13 +9,15 @@ record of - this is a working list, not an audit log.
 
 ## Next
 
-- [ ] Add automated smoke test for local startup (validate the
-      Streamlit boot path).
+- [ ] Optional: end-to-end live fetch against real Azure with a
+      dedicated read-only test identity.
 - [ ] Add export/reporting view for filtered results - useful for
       audit handoff.
 
 ## Done
 
+- [x] Added an end-to-end test of the Docker Compose deployment (browser
+      CSV upload, live fetch against a fake network, teardown).
 - [x] Added GitHub Actions CI (read-only token, no secrets): runs `pytest`
       and a gitleaks secret scan on every pull request and push to `main`.
 - [x] Keep assignments with missing subscription, role, or principal-type

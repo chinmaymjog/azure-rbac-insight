@@ -6,8 +6,8 @@ I built **Azure RBAC Insight** to solve exactly this.
 
 ## The Problem: Portal Fatigue
 Azure's Access Control (IAM) blade is great for single-resource checks, but it fails at scale. When you need to answer:
-- "Which service principals have Owner access anywhere in the tenant?"
-- "What are the hotspot resources with the most direct assignments?"
+- "Which service principals have Owner access across these subscriptions?"
+- "Which roles are assigned most often?"
 - "Can I see a unified view of all my subscriptions?"
 
 ...the portal becomes a bottleneck.
@@ -20,12 +20,12 @@ Azure RBAC Insight is a lightweight, local Streamlit dashboard that aggregates y
 ### ✨ Key Features
 - **Multi-Subscription Support**: Fetch data from dozens of subscriptions in one click.
 - **Visual Analytics**: Instantly spot role distributions and principal types.
-- **Granular Auditing**: Drill down into specific identities and resource scopes with ease.
+- **Granular Auditing**: Filter by subscription, role and principal type, and search the table.
 - **Dual-Mode Ingestion**: Use live Azure fetch with `az login` or work from offline CSV exports.
 
 ![Detailed Audit Logs](https://raw.githubusercontent.com/chinmaymjog/azure-rbac-insight/main/docs/assets/audit-logs-preview.png)
 
-- **Local & Secure**: Runs on your machine, using your existing `az login` credentials. No data leaves your environment.
+- **Local & Secure**: Runs on your machine, using your existing `az login` credentials. RBAC data is not sent to any third-party service.
 - **Offline Mode**: Already have a CSV export? Just upload it for instant analysis.
 
 ## 🚀 How to Use It

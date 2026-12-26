@@ -33,7 +33,7 @@ offline from a CSV export) into one filterable, chartable view.
   without code changes.
 - Users can filter results by subscription, role, and principal type
   from the dashboard.
-- The README and HOW_TO_GUIDE.md are sufficient for a first-time user
+- The README and docs/HOW_TO_GUIDE.md are sufficient for a first-time user
   to run the tool locally in under 10 minutes.
 - No secrets or tenant-specific credentials are committed to the
   repository.
@@ -55,5 +55,5 @@ offline from a CSV export) into one filterable, chartable view.
   auditors.
 - Live mode needs `az login` and Reader access to the target
   subscription(s); CSV mode needs an Azure Portal role-assignments
-  export (see [HOW_TO_GUIDE.md](../HOW_TO_GUIDE.md)).
+  export (see [HOW_TO_GUIDE.md](HOW_TO_GUIDE.md)).
 - `samples/sample-rbac-export.csv` shows the expected CSV shape.

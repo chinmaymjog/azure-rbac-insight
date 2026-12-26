@@ -42,7 +42,8 @@ ENV/
 *.egg-info/
 
 # Streamlit
-.streamlit/
+.streamlit/*
+!.streamlit/config.toml
 
 # Local data
 data/

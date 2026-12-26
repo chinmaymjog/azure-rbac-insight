@@ -27,6 +27,15 @@ from the Azure Portal. See the Quick Start in `README.md`.
 5. Sidebar multiselects filter the DataFrame in place; metrics, two
    Plotly charts, and a detail table render from the filtered result.
 
+## Testing
+
+- `pytest tests/` runs the dashboard headless with local data and mocked
+  Azure clients.
+- `scripts/e2e.sh` deploys with `docker compose`, uploads the sample CSV
+  in a real browser (`tests/e2e/browser.py`), runs a live fetch with the
+  real Azure SDK against a fake network (`tests/e2e/live_fetch.py`), and
+  tears the deployment down, also on failure.
+
 ## Key Decisions
 
 - **Decision:** Support both live Azure SDK access and offline CSV
@@ -41,6 +50,14 @@ from the Azure Portal. See the Quick Start in `README.md`.
   **Why:** RBAC exports are sensitive; a local-only tool has a much
   simpler security posture than a hosted one.
   **Revisit if:** Team-shared dashboards become a real need.
+- **Decision:** Listen on loopback only and switch off Streamlit usage
+  statistics (`.streamlit/config.toml`, `docker-compose.yml`).
+  **Why:** The dashboard has no login, and RBAC data must stay local.
+  **Revisit if:** The app gains authentication.
+- **Decision:** The end-to-end test fakes Azure instead of calling it.
+  **Why:** It needs no credentials, so it can run on every pull request.
+  A real fetch needs read access at subscription scope.
+  **Revisit if:** A dedicated test identity with that access exists.
 - **Decision:** Validate required columns before rendering, rather
   than letting a missing column surface as a `KeyError` mid-render.
   **Why:** A CSV schema mismatch (a different Azure Portal export
@@ -51,8 +68,6 @@ from the Azure Portal. See the Quick Start in `README.md`.
 
 ## Known Risks / Rough Edges
 
-- No automated tests - `app.py` is a single Streamlit script with no
-  test suite. `docs/tasks.md` tracks this as a known gap.
 - Live mode's Azure SDK response only includes principal object IDs,
   not display names - CSV mode (which includes `DisplayName` from the
   Portal export) is the better choice when human-readable identity

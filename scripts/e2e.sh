@@ -1,55 +1,66 @@
 #!/usr/bin/env bash
-# End-to-end smoke test of the built container image (not the dev bind-mount
-# setup in docker-compose.yml): build, start, wait for Streamlit's health
-# endpoint, import every runtime dependency inside the container, and fetch the
-# app shell. Removes the container on exit. No credentials needed.
+# End-to-end test of the documented Docker deployment: `docker compose up`,
+# wait for health, upload the sample CSV in a real browser, run a live fetch
+# through the real Azure SDK against a fake network, then tear everything down
+# (also on failure). Needs Docker with Compose v2 on Linux. No credentials.
+#
+#   E2E_PORT=18501         host port to publish on (loopback only)
+#   E2E_SCREENSHOTS=<dir>  also save the README screenshots into <dir>
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-image="azure-rbac-insight:e2e"
-name="rbac-e2e-$$"
-port="${E2E_PORT:-18501}"
+playwright_version="1.66.1"
+project="rbac-e2e-$$"
+export RBAC_PORT="${E2E_PORT:-18501}"
+# Never hand real credentials from the caller's shell or .env to the test.
+export AZURE_CLIENT_ID="" AZURE_CLIENT_SECRET="" AZURE_TENANT_ID=""
+
+compose() { docker compose -p "$project" "$@"; }
 
 cleanup() {
   status=$?
   if [ "$status" -ne 0 ]; then
     echo "==> FAILED (exit $status); container logs:"
-    docker logs --tail 60 "$name" 2>&1 || true
+    compose logs --tail 60 2>&1 || true
   fi
-  docker rm -f "$name" >/dev/null 2>&1 || true
+  echo "==> tear down"
+  compose down --volumes --remove-orphans >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 
-echo "==> build image"
-docker build -t "$image" .
-
-echo "==> start container"
-docker run -d --name "$name" -p "127.0.0.1:$port:8501" "$image" >/dev/null
+echo "==> deploy with docker compose"
+compose up --build --detach
+cid="$(compose ps --quiet azrbac-insight)"
 
 echo "==> wait for health endpoint"
 ok=0
 for _ in $(seq 1 40); do
-  if [ "$(curl -s --max-time 3 "http://127.0.0.1:$port/_stcore/health" || true)" = "ok" ]; then ok=1; break; fi
-  [ "$(docker inspect -f '{{.State.Running}}' "$name")" = "true" ] || { echo "FAIL: container exited"; exit 1; }
+  if [ "$(curl -s --max-time 3 "http://127.0.0.1:$RBAC_PORT/_stcore/health" || true)" = "ok" ]; then ok=1; break; fi
+  [ "$(docker inspect -f '{{.State.Running}}' "$cid")" = "true" ] || { echo "FAIL: container exited"; exit 1; }
   sleep 2
 done
 [ "$ok" -eq 1 ] || { echo "FAIL: health endpoint never returned ok"; exit 1; }
 
-echo "==> runtime imports inside the container"
-docker exec "$name" python -c "
-import streamlit, pandas, plotly, matplotlib, numpy, azure.identity
-import azure.mgmt.subscription, azure.mgmt.authorization, azure.mgmt.resource
-print('imports ok, streamlit', streamlit.__version__)"
+echo "==> port is published on loopback only"
+published="$(docker port "$cid" 8501)"
+[ "$published" = "127.0.0.1:$RBAC_PORT" ] || { echo "FAIL: published on $published"; exit 1; }
 
-echo "==> app shell is served"
-curl -fsS --max-time 10 "http://127.0.0.1:$port/" | grep -qi "<title>" \
-  || { echo "FAIL: main page did not return an HTML shell"; exit 1; }
+echo "==> no public-IP lookup at startup"
+if compose logs 2>&1 | grep -q "External URL"; then echo "FAIL: app looked up its public IP"; exit 1; fi
 
-echo "==> app script runs headless (sample CSV through the real image)"
-docker exec "$name" python -c "
-from streamlit.testing.v1 import AppTest
-at = AppTest.from_file('/app/app.py', default_timeout=60).run()
-assert not at.exception, at.exception
-print('app.py rendered without exceptions')"
+echo "==> upload the sample CSV in a real browser"
+shot_args=()
+if [ -n "${E2E_SCREENSHOTS:-}" ]; then
+  mkdir -p "$E2E_SCREENSHOTS"
+  shot_args=(-v "$(cd "$E2E_SCREENSHOTS" && pwd):/shots" -e SCREENSHOT_DIR=/shots)
+fi
+docker run --rm --network host --user "$(id -u):$(id -g)" -e HOME=/tmp \
+  -v "$PWD/tests/e2e:/e2e:ro" -v "$PWD/samples:/samples:ro" "${shot_args[@]}" \
+  -e APP_URL="http://127.0.0.1:$RBAC_PORT" -e SAMPLE_CSV=/samples/sample-rbac-export.csv \
+  "mcr.microsoft.com/playwright/python:v$playwright_version-noble" \
+  bash -c "pip install -q --user playwright==$playwright_version && python /e2e/browser.py"
+
+echo "==> live fetch inside the container"
+docker exec -i "$cid" python - < tests/e2e/live_fetch.py
 
 echo "OK: end-to-end checks passed"

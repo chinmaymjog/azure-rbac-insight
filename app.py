@@ -3,6 +3,7 @@ import pandas as pd
 import plotly.express as px
 import os
 import io
+from collections import Counter
 from azure.identity import DefaultAzureCredential
 from azure.mgmt.subscription import SubscriptionClient
 from azure.mgmt.authorization import AuthorizationManagementClient
@@ -36,6 +37,11 @@ Analyzing Azure Role-Based Access Control (RBAC) across multiple subscriptions.
 
 @st.cache_resource
 def get_credentials():
+    # Docker Compose and a blank .env pass these through as empty strings, which
+    # azure-identity treats as real (invalid) values. Drop them.
+    for name in ("AZURE_CLIENT_ID", "AZURE_CLIENT_SECRET", "AZURE_TENANT_ID"):
+        if os.environ.get(name) == "":
+            del os.environ[name]
     return DefaultAzureCredential()
 
 CACHE_TTL_SECONDS = 600
@@ -47,7 +53,13 @@ def get_subscriptions():
     cred = get_credentials()
     sub_client = SubscriptionClient(cred)
     subs = list(sub_client.subscriptions.list())
-    return {sub.display_name: sub.subscription_id for sub in subs}
+    # Display names are not unique in Azure; disambiguate so none is dropped.
+    name_counts = Counter(sub.display_name for sub in subs)
+    return {
+        (f"{sub.display_name} ({sub.subscription_id})" if name_counts[sub.display_name] > 1
+         else sub.display_name): sub.subscription_id
+        for sub in subs
+    }
 
 @st.cache_data(ttl=CACHE_TTL_SECONDS)
 def get_role_definitions(subscription_id):
@@ -185,7 +197,7 @@ if not df.empty:
         st.error(
             f"This data is missing required column(s): {', '.join(missing)}. "
             f"Expected columns: {', '.join(REQUIRED_COLUMNS + ['Scope'])}. "
-            "Re-export from Azure Portal following HOW_TO_GUIDE.md, or check your CSV headers."
+            "Re-export from Azure Portal following docs/HOW_TO_GUIDE.md, or check your CSV headers."
         )
         st.stop()
 

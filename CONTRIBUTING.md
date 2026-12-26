@@ -31,12 +31,12 @@ Before opening a Pull Request:
 - run `streamlit run app.py` and verify the UI loads
 - validate live Azure fetch when relevant using `az login`
 - validate CSV upload when relevant using a sample export
-- run `docker-compose up --build` when container behavior changes
+- run `scripts/e2e.sh` when the app, image or compose file changes
 - review the diff for scope and secret safety
 
 ## Documentation Updates
 
-- Update `HOW_TO_GUIDE.md` when export or audit steps change.
+- Update `docs/HOW_TO_GUIDE.md` when export or audit steps change.
 - Update `docs/project-spec.md` when scope or success criteria change.
 - Update `docs/architecture.md` when a non-trivial design decision is introduced.
 - Update `docs/tasks.md` when tracked work starts or finishes.

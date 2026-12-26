@@ -1,8 +1,8 @@
 name: End-to-end
 
-# Builds the real Docker image, runs it on the runner (the disposable
-# environment) and checks it starts, answers health checks, can import its
-# dependencies and renders the app. See scripts/e2e.sh. No secrets are used.
+# Deploys the app with the documented `docker compose` command on the runner (the
+# disposable environment), tests both data paths and tears it down. Azure is
+# replaced by a fake network, so no secrets are used. See scripts/e2e.sh.
 # Not a required check: path-filtered on PRs.
 on:
   pull_request:
@@ -10,9 +10,19 @@ on:
       - app.py
       - Dockerfile
       - requirements.txt
+      - docker-compose.yml
+      - .dockerignore
+      - .streamlit/**
       - samples/**
+      - tests/e2e/**
       - scripts/e2e.sh
       - .github/workflows/e2e.yml
+  push:
+    branches: [main]
+  schedule:
+    # Weekly: dependencies are unpinned, so a new release can break a build
+    # without any commit here.
+    - cron: "17 4 * * 1"
   workflow_dispatch:
 
 permissions:
@@ -24,7 +34,7 @@ concurrency:
 
 jobs:
   e2e:
-    name: Container smoke test
+    name: Deploy, test, tear down
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

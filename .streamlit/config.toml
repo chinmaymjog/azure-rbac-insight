@@ -1,0 +1,9 @@
+# Local-first defaults. Docker overrides the address inside the container and
+# publishes the port on 127.0.0.1 only (see docker-compose.yml).
+[server]
+address = "localhost"
+
+[browser]
+gatherUsageStats = false
+# Also stops Streamlit looking up the public IP to print an "External URL".
+serverAddress = "localhost"
