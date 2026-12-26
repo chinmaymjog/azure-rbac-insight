@@ -3,15 +3,10 @@ name: Image scan
 # Builds the app image and scans it with Trivy for known vulnerabilities.
 # Fails on fixable HIGH/CRITICAL findings; unfixed ones are ignored so the
 # gate only trips on things we can actually remediate. Also runs weekly because
-# new CVEs are disclosed against unchanged images. Not a required check: it
-# is path-filtered on PRs.
+# new CVEs are disclosed against unchanged images. Runs on every
+# PR so it can be a required check.
 on:
   pull_request:
-    paths:
-      - Dockerfile
-      - requirements.txt
-      - .dockerignore
-      - .github/workflows/image-scan.yml
   push:
     branches: [main]
   schedule:
